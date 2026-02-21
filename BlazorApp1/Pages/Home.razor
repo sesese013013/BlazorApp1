@@ -1,0 +1,117 @@
+﻿@page "/"
+@using System.Text.RegularExpressions
+@using MudBlazor
+
+<MudContainer MaxWidth="MaxWidth.Small" Class="pa-4">
+
+    <MudText Typo="Typo.h5" Class="mb-4">
+        フォロワー差分チェック
+    </MudText>
+
+    <MudStack Spacing="3">
+
+        <!-- ファイル1 -->
+        <MudPaper Class="pa-3">
+            <MudText Typo="Typo.subtitle1">HTML①</MudText>
+            <InputFile OnChange="OnFile1Selected" />
+        </MudPaper>
+
+        <!-- ファイル2 -->
+        <MudPaper Class="pa-3">
+            <MudText Typo="Typo.subtitle1">HTML②</MudText>
+            <InputFile OnChange="OnFile2Selected" />
+        </MudPaper>
+
+        <!-- 比較ボタン -->
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Primary"
+                   Size="Size.Large"
+                   FullWidth="true"
+                   OnClick="Compare">
+            差分を計算
+        </MudButton>
+
+        <!-- 結果表示 -->
+        @if (Removed.Any() || Added.Any())
+        {
+            <MudDivider Class="my-4" />
+
+            <MudText Typo="Typo.h6" Color="Color.Error">
+                減ったユーザー (@Removed.Count)
+            </MudText>
+
+            <MudWrap>
+                @foreach (var user in Removed)
+                {
+                    <MudChip T="string"
+                             Text="@user"
+                             Color="Color.Error"
+                             Variant="Variant.Filled"
+                             Class="ma-1" />
+                }
+            </MudWrap>
+
+            <MudText Typo="Typo.h6" Color="Color.Success" Class="mt-4">
+                増えたユーザー (@Added.Count)
+            </MudText>
+
+            <MudWrap>
+                @foreach (var user in Added)
+                {
+                    <MudChip T="string"
+                             Text="@user"
+                             Color="Color.Success"
+                             Variant="Variant.Filled"
+                             Class="ma-1" />
+                }
+            </MudWrap>
+        }
+
+    </MudStack>
+</MudContainer>
+
+@code {
+    string? html1;
+    string? html2;
+
+    HashSet<string> Removed = new();
+    HashSet<string> Added = new();
+
+    async Task OnFile1Selected(InputFileChangeEventArgs e)
+    {
+        using var reader = new StreamReader(e.File.OpenReadStream(10_000_000));
+        html1 = await reader.ReadToEndAsync();
+    }
+
+    async Task OnFile2Selected(InputFileChangeEventArgs e)
+    {
+        using var reader = new StreamReader(e.File.OpenReadStream(10_000_000));
+        html2 = await reader.ReadToEndAsync();
+    }
+
+    void Compare()
+    {
+        if (string.IsNullOrEmpty(html1) || string.IsNullOrEmpty(html2))
+            return;
+
+        var users1 = ExtractUsers(html1);
+        var users2 = ExtractUsers(html2);
+
+        Removed = users1.Except(users2).ToHashSet();
+        Added = users2.Except(users1).ToHashSet();
+    }
+
+    HashSet<string> ExtractUsers(string html)
+    {
+        // Instagram風リンク形式想定
+        var matches = Regex.Matches(
+        html,
+        @"<a[^>]*>(.*?)</a>",
+        RegexOptions.IgnoreCase | RegexOptions.Singleline);
+
+        return matches
+            .Select(m => m.Groups[1].Value.Trim())
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .ToHashSet();
+    }
+}
